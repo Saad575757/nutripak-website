@@ -71,7 +71,7 @@ export default function HeroBold() {
             <h1
               id="hero-bold-title"
               key={slide.src}
-              className="mx-auto mt-7 max-w-[18ch] animate-hero-fade-up text-balance text-[clamp(2.6rem,6vw,6rem)] font-semibold leading-[0.95] tracking-[-0.04em]"
+              className="mx-auto mt-7 max-w-[18ch] animate-hero-fade-up text-balance text-[clamp(2.5rem,5.5vw,5.5rem)] font-bold leading-[0.95] tracking-[-0.04em]"
             >
               {slide.headline}{" "}
               <span className="text-secondary-container">{slide.accent}</span>
