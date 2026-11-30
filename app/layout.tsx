@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Lobster_Two } from "next/font/google";
+import { Inter, Lobster_Two, Montserrat } from "next/font/google";
 
 import AiAssistant from "@/components/ai-assistant";
 import AnnouncementBar from "@/components/announcement-bar";
@@ -29,6 +29,13 @@ const lobsterTwo = Lobster_Two({
   display: "swap",
 });
 
+const montserrat = Montserrat({
+  subsets: ["latin"],
+  variable: "--font-montserrat-source",
+  display: "swap",
+  style: ["normal", "italic"],
+});
+
 export const metadata: Metadata = {
   title: {
     default: "Nutripak — Better nutrition. Built around you.",
@@ -46,7 +53,10 @@ export default async function RootLayout({
   const products = await getCatalogProducts();
 
   return (
-    <html lang="en" className={`${lobsterTwo.variable} ${inter.variable}`}>
+    <html
+      lang="en"
+      className={`${lobsterTwo.variable} ${inter.variable} ${montserrat.variable}`}
+    >
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link

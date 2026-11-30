@@ -71,6 +71,7 @@
   /* ---- Typography: font families (backed by next/font CSS vars) ---- */
   --font-display-hero: var(--font-lobster), "Brush Script MT", cursive;
   --font-display-hero-mobile: var(--font-lobster), "Brush Script MT", cursive;
+  --font-montserrat: var(--font-montserrat-source), ui-sans-serif, system-ui, sans-serif;
   --font-headline-lg: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-headline-lg-mobile: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-headline-md: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
