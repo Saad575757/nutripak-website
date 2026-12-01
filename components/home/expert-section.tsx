@@ -39,8 +39,9 @@ export default function ExpertSection() {
           <div className="lg:col-span-5 flex justify-center">
             <div className="relative w-full max-w-sm aspect-square rounded-2xl overflow-hidden shadow-lg">
               <Image
-                src={EXPERT_IMAGE}
-                alt="Clinical advisory visual"
+                key={item.image ?? EXPERT_IMAGE}
+                src={item.image ?? EXPERT_IMAGE}
+                alt={item.image ? `${item.doctor} portrait` : "Clinical advisory visual"}
                 fill
                 sizes="(min-width: 1024px) 420px, 100vw"
                 className="object-cover"
