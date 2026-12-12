@@ -110,8 +110,9 @@ export async function POST(request: Request) {
     .filter((line): line is string => line !== null)
     .join("\n");
 
+  let saved = false;
   try {
-    await saveOrder({
+    saved = await saveOrder({
       reference,
       customerId: customer?.id ?? null,
       customerName: fullName,
@@ -131,73 +132,85 @@ export async function POST(request: Request) {
     console.error("Order could not be saved to the database:", error);
   }
 
-  try {
-    await sendMail({
-      subject: `New order ${reference} — ${fullName}`,
-      text: lines,
-      html: renderBrandedEmail({
-        preheader: `New order ${reference} from ${fullName}`,
-        heading: "New order received",
-        intro: `Order ${reference} was placed on nutripak.net.`,
-        sections: [
-          {
-            title: "Customer",
-            rows: [
-              { label: "Name", value: fullName },
-              { label: "Phone", value: phone },
-              ...(email ? [{ label: "Email", value: email }] : []),
-            ],
-          },
-          {
-            title: "Delivery",
-            rows: [
-              { label: "Address", value: address },
-              { label: "City", value: city },
-              ...(postalCode
-                ? [{ label: "Postal code", value: postalCode }]
-                : []),
-              ...(notes ? [{ label: "Notes", value: notes }] : []),
-            ],
-          },
-          {
-            title: "Items",
-            items: items.map((item) => ({
-              name: item.name,
-              meta: `${item.variant} · Qty ${item.quantity}`,
-              amount: formatPkr(item.price * item.quantity),
-            })),
-          },
-          {
-            title: "Summary",
-            rows: [
-              { label: "Subtotal", value: formatPkr(subtotal) },
+  // Once the order is in the database it is captured, so the notification
+  // emails run in the background and a mail problem never shows the customer
+  // an error (which also led to duplicate re-submitted orders). Without a
+  // database row, the admin email is the only record, so it must succeed.
+  const adminMail = sendMail({
+    subject: `New order ${reference} — ${fullName}`,
+    text: lines,
+    html: renderBrandedEmail({
+      preheader: `New order ${reference} from ${fullName}`,
+      heading: "New order received",
+      intro: `Order ${reference} was placed on nutripak.net.`,
+      sections: [
+        {
+          title: "Customer",
+          rows: [
+            { label: "Name", value: fullName },
+            { label: "Phone", value: phone },
+            ...(email ? [{ label: "Email", value: email }] : []),
+          ],
+        },
+        {
+          title: "Delivery",
+          rows: [
+            { label: "Address", value: address },
+            { label: "City", value: city },
+            ...(postalCode
+              ? [{ label: "Postal code", value: postalCode }]
+              : []),
+            ...(notes ? [{ label: "Notes", value: notes }] : []),
+          ],
+        },
+        {
+          title: "Items",
+          items: items.map((item) => ({
+            name: item.name,
+            meta: `${item.variant} · Qty ${item.quantity}`,
+            amount: formatPkr(item.price * item.quantity),
+          })),
+        },
+        {
+          title: "Summary",
+          rows: [
+            { label: "Subtotal", value: formatPkr(subtotal) },
+            {
+              label: "Delivery",
+              value: delivery === 0 ? "Free" : formatPkr(delivery),
+            },
+            { label: "Total", value: formatPkr(total) },
+            { label: "Payment", value: PAYMENT_METHOD },
+          ],
+        },
+        ...(referral
+          ? [
               {
-                label: "Delivery",
-                value: delivery === 0 ? "Free" : formatPkr(delivery),
+                title: "Attribution",
+                rows: [{ label: "Referral", value: referral }],
               },
-              { label: "Total", value: formatPkr(total) },
-              { label: "Payment", value: PAYMENT_METHOD },
-            ],
-          },
-          ...(referral
-            ? [
-                {
-                  title: "Attribution",
-                  rows: [{ label: "Referral", value: referral }],
-                },
-              ]
-            : []),
-        ],
-        footerNote: "Confirm this order with the customer before dispatch.",
-      }),
-      replyTo: email || undefined,
+            ]
+          : []),
+      ],
+      footerNote: "Confirm this order with the customer before dispatch.",
+    }),
+    replyTo: email || undefined,
+  });
+
+  if (saved) {
+    adminMail.catch((error) => {
+      console.error(`Order email failed for saved order ${reference}:`, error);
     });
-  } catch (error) {
-    console.error("Order email failed:", error);
-    return NextResponse.json(
-      { error: "We could not submit your order. Please try again." },
-      { status: 502 },
-    );
+  } else {
+    try {
+      await adminMail;
+    } catch (error) {
+      console.error("Order email failed:", error);
+      return NextResponse.json(
+        { error: "We could not submit your order. Please try again." },
+        { status: 502 },
+      );
+    }
   }
 
   // Customer-facing confirmation. Best-effort: the order is already captured
@@ -237,68 +250,66 @@ export async function POST(request: Request) {
       .filter((line): line is string => line !== null)
       .join("\n");
 
-    try {
-      await sendMail({
-        to: email,
-        subject: `Order confirmed — ${reference}`,
-        text: customerLines,
-        html: renderBrandedEmail({
-          preheader: `Order ${reference} confirmed — total ${formatPkr(total)}`,
-          heading: "Your order is confirmed",
-          intro: `Thank you, ${fullName}. Order ${reference} has been received. Our team will call or message you on ${phone} within a few hours to confirm dispatch.`,
-          sections: [
-            {
-              title: "Order",
-              rows: [
-                { label: "Order number", value: reference },
-                { label: "Total", value: formatPkr(total) },
-                { label: "Payment", value: PAYMENT_METHOD },
-              ],
-            },
-            {
-              title: "Items",
-              items: items.map((item) => ({
-                name: item.name,
-                meta: `${item.variant} · Qty ${item.quantity}`,
-                amount: formatPkr(item.price * item.quantity),
-              })),
-            },
-            {
-              title: "Summary",
-              rows: [
-                { label: "Subtotal", value: formatPkr(subtotal) },
-                {
-                  label: "Delivery",
-                  value: delivery === 0 ? "Free" : formatPkr(delivery),
-                },
-                { label: "Total", value: formatPkr(total) },
-              ],
-            },
-            {
-              title: "Delivery",
-              rows: [
-                { label: "Name", value: fullName },
-                { label: "Phone", value: phone },
-                { label: "Address", value: address },
-                { label: "City", value: city },
-                ...(postalCode
-                  ? [{ label: "Postal code", value: postalCode }]
-                  : []),
-                {
-                  label: "Delivery window",
-                  value: `${DELIVERY_WINDOW_DAYS} business days`,
-                },
-                ...(notes ? [{ label: "Notes", value: notes }] : []),
-              ],
-            },
-          ],
-          footerNote:
-            "Need help? Reply to this email or message us on WhatsApp. Keep your order number handy.",
-        }),
-      });
-    } catch (error) {
+    sendMail({
+      to: email,
+      subject: `Order confirmed — ${reference}`,
+      text: customerLines,
+      html: renderBrandedEmail({
+        preheader: `Order ${reference} confirmed — total ${formatPkr(total)}`,
+        heading: "Your order is confirmed",
+        intro: `Thank you, ${fullName}. Order ${reference} has been received. Our team will call or message you on ${phone} within a few hours to confirm dispatch.`,
+        sections: [
+          {
+            title: "Order",
+            rows: [
+              { label: "Order number", value: reference },
+              { label: "Total", value: formatPkr(total) },
+              { label: "Payment", value: PAYMENT_METHOD },
+            ],
+          },
+          {
+            title: "Items",
+            items: items.map((item) => ({
+              name: item.name,
+              meta: `${item.variant} · Qty ${item.quantity}`,
+              amount: formatPkr(item.price * item.quantity),
+            })),
+          },
+          {
+            title: "Summary",
+            rows: [
+              { label: "Subtotal", value: formatPkr(subtotal) },
+              {
+                label: "Delivery",
+                value: delivery === 0 ? "Free" : formatPkr(delivery),
+              },
+              { label: "Total", value: formatPkr(total) },
+            ],
+          },
+          {
+            title: "Delivery",
+            rows: [
+              { label: "Name", value: fullName },
+              { label: "Phone", value: phone },
+              { label: "Address", value: address },
+              { label: "City", value: city },
+              ...(postalCode
+                ? [{ label: "Postal code", value: postalCode }]
+                : []),
+              {
+                label: "Delivery window",
+                value: `${DELIVERY_WINDOW_DAYS} business days`,
+              },
+              ...(notes ? [{ label: "Notes", value: notes }] : []),
+            ],
+          },
+        ],
+        footerNote:
+          "Need help? Reply to this email or message us on WhatsApp. Keep your order number handy.",
+      }),
+    }).catch((error) => {
       console.error("Customer confirmation email failed:", error);
-    }
+    });
   }
 
   return NextResponse.json({ ok: true, reference, total });
@@ -327,12 +338,12 @@ interface PersistedOrder {
 }
 
 /**
- * Mirrors the submitted order into the dashboard database. Best-effort: the
- * email notification remains the guarantee that an order was captured, so a
- * database hiccup is logged rather than surfaced to the customer.
+ * Mirrors the submitted order into the dashboard database. Returns true once
+ * the order row is committed; when the database is unavailable the admin
+ * email becomes the record of the order.
  */
-async function saveOrder(order: PersistedOrder): Promise<void> {
-  if (!isDatabaseConfigured()) return;
+async function saveOrder(order: PersistedOrder): Promise<boolean> {
+  if (!isDatabaseConfigured()) return false;
 
   const slugs = Array.from(
     new Set(order.items.map((item) => item.slug).filter(Boolean)),
@@ -404,4 +415,5 @@ async function saveOrder(order: PersistedOrder): Promise<void> {
       );
     }
   });
+  return true;
 }

@@ -118,7 +118,7 @@ export default function CheckoutForm() {
               <MaterialIcon name="check_circle" className="text-[32px]" />
             </span>
             <h1 className="font-headline-md text-headline-md-mobile md:text-headline-md text-primary font-normal">
-              Order placed
+              Your order is placed
             </h1>
             <p className="font-body-md text-body-md text-on-surface-variant leading-relaxed">
               Thank you, dear{" "}

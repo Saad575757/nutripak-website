@@ -34,6 +34,11 @@ function getTransporter(): Transporter {
       port: SMTP_PORT,
       secure: SMTP_SECURE,
       auth: { user: SMTP_USER, pass: SMTP_PASS },
+      // Fail fast instead of nodemailer's 2-minute defaults, so a blocked or
+      // slow SMTP port cannot hang the request until the proxy drops it.
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
     });
   }
   return transporter;
